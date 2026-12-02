@@ -1,0 +1,10 @@
+auditoria-*.tar.gz
+auditoria-*/
+reportes/
+*.log
+.DS_Store
+auditorias/
+/CLAUDE.md
+/CLAUDE.es-VE.md
+/TASK_LOG.md
+/DEVELOPMENT_LOG.md
