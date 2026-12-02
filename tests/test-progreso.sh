@@ -7,7 +7,7 @@ set -u
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ROOTSH="${SCRIPT:-$AQUI/auditoria-root-acceso.sh}"
 T="$(mktemp -d)"; trap 'pkill -f "sleep $MARCA" 2>/dev/null; rm -rf "$T"' EXIT
-MARCA="1.$$"; FAIL=0; N=0
+MARCA="1.5$$"; FAIL=0; N=0
 ok()   { N=$((N+1)); printf 'PASS  %s\n' "$1"; }
 bad()  { N=$((N+1)); FAIL=$((FAIL+1)); printf 'FAIL  %s\n' "$1"; }
 check() { if eval "$2"; then ok "$1"; else bad "$1"; fi; }
