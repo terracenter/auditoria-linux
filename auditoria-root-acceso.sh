@@ -563,7 +563,7 @@ paso_06_fail2ban() {
   printf '== CIS L2 / Fail2ban (%s) ==\n%-44s %-8s %s\n' "$HOST" CONTROL ESTADO DETALLE >"$r"
 
   if ! have fail2ban-client; then
-    chk "fail2ban instalado" FAIL "fail2ban-client no existe (instalar es acción correctiva, requiere aprobación)"
+    chk "fail2ban instalado" "NO-INST." "Hallazgo de la auditoría, no un error del script: fail2ban-client no existe. Recomendación: instalarlo (requiere aprobación)"
     ESTADO[6]="ok"; say "Paso 6 listo → $r"; cat "$r"; return
   fi
   have systemctl && run "$f" systemctl status fail2ban --no-pager
