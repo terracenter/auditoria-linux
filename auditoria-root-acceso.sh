@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # auditoria-root-acceso.sh — menú de auditoría de seguridad básica (SOLO LECTURA)
 # Prioridad: determinar quién habilitó el acceso root por SSH.
-# Uso: sudo ./auditoria-root-acceso.sh [--all] [-y] [-o DIR]
+# Uso: sudo ./auditoria-root-acceso.sh [--all] [-y] [-o DIR] [--version]
 #   -y  da por aceptado el aviso de responsabilidad (se muestra igual)
+#   --version  muestra la versión y termina
 # No instala paquetes, no modifica configuración, no toca la red. Excepciones declaradas:
 #  - Lynis escribe /var/run/lynis.pid y temporales en /tmp (se borran al terminar).
 #  - `sudo -l -U root` (solo con FreeIPA/sssd) deja una entrada en el log de sudo.
@@ -11,7 +12,7 @@ set -u
 set -o pipefail
 PATH="$PATH:/usr/sbin:/sbin:/usr/local/sbin"
 
-VERSION="0.12.1"
+VERSION="0.12.2"
 OUT_BASE="$PWD"   # la evidencia queda en el directorio actual (sin /tmp)
 RUN_ALL=0
 ASSUME_YES=0
@@ -23,11 +24,14 @@ while [ $# -gt 0 ]; do
     --all) RUN_ALL=1 ;;
     -y|--yes) ASSUME_YES=1 ;;
     -o) shift; OUT_BASE="${1:?falta DIR}" ;;
-    -h|--help) sed -n '2,7p' "$0"; exit 0 ;;
+    -V|--version) printf 'auditoria-root-acceso.sh %s\n' "$VERSION"; exit 0 ;;
+    -h|--help) sed -n '2,8p' "$0"; exit 0 ;;
     *) echo "Opción desconocida: $1" >&2; exit 2 ;;
   esac
   shift
 done
+
+printf 'auditoria-root-acceso.sh versión %s\n' "$VERSION"
 
 # Aviso de responsabilidad: con -y se muestra y se da por aceptado; sin -y pide escribir si.
 printf '\n%s\n\n' "$AVISO_RESPONSABILIDAD"
@@ -62,6 +66,16 @@ run() {
 }
 have() { command -v "$1" >/dev/null 2>&1; }
 say()  { printf '%s\n' "$*"; }
+# Si se ejecutó con sudo, lo generado pasa a ser del usuario que invocó (no de root).
+devolver_dueno() {
+  [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] || return 0
+  local g; g="$(id -gn "$SUDO_USER" 2>/dev/null || echo "$SUDO_USER")"
+  [ -d "$EVID" ] && chown -R "$SUDO_USER:$g" "$EVID" 2>/dev/null
+  local f; for f in "$OUT_BASE/auditoria-root-${HOST}-${TS}.tar.gz" "$OUT_BASE/auditoria-root-${HOST}-${TS}.tar.gz.sha256"; do
+    [ -e "$f" ] && chown "$SUDO_USER:$g" "$f" 2>/dev/null
+  done
+  return 0
+}
 
 # detectar_agente: estado de un agente por evidencia (paquete, binario, unidad systemd, config).
 # Uso: detectar_agente ARCHIVO ETIQUETA "unidades" "binarios" "configs" "directivas" "paquetes"
@@ -873,11 +887,12 @@ paso_09_empaquetar() {
   # Se excluye el Lynis extraído (reproducible desde vendor/) y el keyring GPG temporal.
   tar -C "$OUT_BASE" --exclude="$(basename "$EVID")/lynis-run" --exclude="$(basename "$EVID")/.gnupg" \
       -czf "$tgz" "$(basename "$EVID")" || { say "Falló tar"; return 1; }
-  chmod 600 "$tgz"   # contiene hashes, usuarios y reglas: solo root
+  chmod 600 "$tgz"   # contiene hashes, usuarios y reglas: solo su dueño
   ( cd "$OUT_BASE" && sha256sum "$(basename "$tgz")" ) | tee "$tgz.sha256"
   ESTADO[9]="ok"
+  devolver_dueno
   say "Paquete: $tgz"
-  say "Para copiarlo: sudo chown \$USER '$tgz' && scp ... (contiene datos sensibles del host)"
+  say "Para copiarlo: scp ... (contiene datos sensibles del host)"
 }
 
 NOMBRES=(
@@ -890,7 +905,7 @@ FUNCS=( "" paso_01_preflight paso_02_root paso_03_ssh paso_04_sudo paso_05_firew
 # ejecutar_paso N: anuncia el inicio (con hora), avisa cada 15 s en los pasos lentos (7 y 8)
 # y al terminar informa la duración. La salida de los comandos sigue yendo a la evidencia.
 HB_PID=""
-trap '[ -n "$HB_PID" ] && kill "$HB_PID" 2>/dev/null' EXIT
+trap '[ -n "$HB_PID" ] && kill "$HB_PID" 2>/dev/null; devolver_dueno' EXIT
 ejecutar_paso() {
   local n="$1" t0=$SECONDS
   printf '\n[%s/9] %s ... iniciando (%s)\n' "$n" "${NOMBRES[$n]}" "$(date +%H:%M:%S)"
