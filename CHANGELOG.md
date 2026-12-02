@@ -6,6 +6,11 @@ El formato sigue Keep a Changelog y versionado semántico cuando aplique.
 
 ## [Unreleased]
 
+### Changed (auditoria-root-acceso.sh 0.12.2)
+
+- Muestra su versión al arrancar y con `--version`/`-V`.
+- Con `sudo`, la carpeta de evidencia, el `.tar.gz` y el `.sha256` quedan con el dueño de quien ejecutó (`SUDO_USER`), no de root. `tests/test-version-dueno.sh` (20 pruebas, verificadas por mutación).
+
 ## [0.13.1]
 
 ### Fixed (auditoria-root-acceso.sh 0.12.1)
