@@ -11,7 +11,7 @@ set -u
 set -o pipefail
 PATH="$PATH:/usr/sbin:/sbin:/usr/local/sbin"
 
-VERSION="0.12.0"
+VERSION="0.12.1"
 OUT_BASE="$PWD"   # la evidencia queda en el directorio actual (sin /tmp)
 RUN_ALL=0
 ASSUME_YES=0
@@ -887,6 +887,22 @@ NOMBRES=(
 )
 FUNCS=( "" paso_01_preflight paso_02_root paso_03_ssh paso_04_sudo paso_05_firewall paso_06_fail2ban paso_07_lynis paso_08_actividad paso_09_empaquetar )
 
+# ejecutar_paso N: anuncia el inicio (con hora), avisa cada 15 s en los pasos lentos (7 y 8)
+# y al terminar informa la duración. La salida de los comandos sigue yendo a la evidencia.
+HB_PID=""
+trap '[ -n "$HB_PID" ] && kill "$HB_PID" 2>/dev/null' EXIT
+ejecutar_paso() {
+  local n="$1" t0=$SECONDS
+  printf '\n[%s/9] %s ... iniciando (%s)\n' "$n" "${NOMBRES[$n]}" "$(date +%H:%M:%S)"
+  case "$n" in
+    7|8) ( while sleep 15; do printf '      ... sigue trabajando (%ss)\n' "$((SECONDS - t0))"; done ) &
+         HB_PID=$! ;;
+  esac
+  "${FUNCS[$n]}"
+  if [ -n "$HB_PID" ]; then kill "$HB_PID" 2>/dev/null; wait "$HB_PID" 2>/dev/null; HB_PID=""; fi
+  printf '[%s/9] terminado en %ss (%s)\n' "$n" "$((SECONDS - t0))" "$(date +%H:%M:%S)"
+}
+
 menu() {
   local op i
   while true; do
@@ -897,8 +913,8 @@ menu() {
     say " a) Ejecutar todos en orden   q) Salir"
     read -r -p "Opción: " op || break
     case "$op" in
-      [1-9]) "${FUNCS[$op]}" ;;
-      a) for i in 1 2 3 4 5 6 7 8 9; do "${FUNCS[$i]}"; done ;;
+      [1-9]) ejecutar_paso "$op" ;;
+      a) for i in 1 2 3 4 5 6 7 8 9; do ejecutar_paso "$i"; done ;;
       q) break ;;
       *) say "Opción inválida" ;;
     esac
@@ -906,7 +922,7 @@ menu() {
 }
 
 if [ "$RUN_ALL" -eq 1 ]; then
-  for i in 1 2 3 4 5 6 7 8 9; do "${FUNCS[$i]}"; done
+  for i in 1 2 3 4 5 6 7 8 9; do ejecutar_paso "$i"; done
 else
   menu
 fi

@@ -6,6 +6,10 @@ El formato sigue Keep a Changelog y versionado semántico cuando aplique.
 
 ## [Unreleased]
 
+### Fixed (auditoria-root-acceso.sh 0.12.1)
+
+- Sin indicador de progreso (#1): cada paso anuncia `[N/9] <nombre> ... iniciando (HH:MM:SS)` y al terminar su duración; los pasos 7 (Lynis) y 8 (actividad de 30 días) avisan `... sigue trabajando (Ns)` cada 15 s. `tests/test-progreso.sh` (27 pruebas, verificadas por mutación).
+
 ### Added (instalador)
 
 - `install.sh`: instalador con `curl`; descarga el paquete de la release, verifica el SHA256 de `SHA256SUMS` y rechaza paquetes con rutas inseguras o enlaces. `tests/test-instalador.sh` (13 pruebas, verificadas por mutación).
