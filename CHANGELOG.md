@@ -6,7 +6,11 @@ El formato sigue Keep a Changelog y versionado semántico cuando aplique.
 
 ## [Unreleased]
 
-### Changed (auditoria-root-acceso.sh 0.12.2)
+### Changed (versión única 0.13.1)
+
+- Los tres scripts (`auditoria-host-linux.sh`, `auditoria-root-acceso.sh`, `auditar-host.sh`) muestran la misma versión que el archivo `VERSION`. Al publicar una versión nueva se cambian los cuatro a la vez; una prueba lo comprueba.
+
+### Changed (auditoria-root-acceso.sh)
 
 - Muestra su versión al arrancar y con `--version`/`-V`.
 - Con `sudo`, la carpeta de evidencia, el `.tar.gz` y el `.sha256` quedan con el dueño de quien ejecutó (`SUDO_USER`), no de root. `tests/test-version-dueno.sh` (20 pruebas, verificadas por mutación).
