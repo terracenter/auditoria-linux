@@ -2,7 +2,7 @@
 # install.sh — instala auditoria-linux verificando el SHA256 del paquete antes de extraerlo.
 # Uso:
 #   curl -fsSL https://github.com/terracenter/auditoria-linux/releases/latest/download/install.sh | bash
-#   curl -fsSL .../install.sh | bash -s -- -d /ruta/destino -v v0.13.0
+#   curl -fsSL .../install.sh | bash -s -- -d /ruta/destino -v v0.13.1
 # Opciones:
 #   -d DIR   carpeta de instalación (por defecto ~/auditoria-linux; debe no existir o estar vacía)
 #   -v TAG   versión a instalar (por defecto la última release)

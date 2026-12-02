@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # auditar-host.sh — lanzador: audita un host remoto con auditoria-root-acceso.sh en un solo comando.
-# Uso: ./auditar-host.sh [-d DIR] [-e DESTINO] [usuario@]host-o-ip
+# Uso: ./auditar-host.sh [-d DIR] [-e DESTINO] [-V|--version] [usuario@]host-o-ip
 #   -d DIR      carpeta local donde dejar el paquete (por defecto, auditorias/ junto al lanzador)
 #   -e DESTINO  envía el paquete por scp a DESTINO (usuario@servidor:ruta); si no lo das, te pregunta
 # Corre en TU equipo, no en el host. Copia el script y vendor/, lo ejecuta por SSH con el
@@ -12,7 +12,7 @@
 set -u
 set -o pipefail
 
-LANZADOR_VERSION="0.3.0"
+LANZADOR_VERSION="0.13.1"
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPT="$AQUI/auditoria-root-acceso.sh"
 VENDOR="$AQUI/vendor"
@@ -22,12 +22,14 @@ uso() { sed -n "2,10p" "$0"; }
 die() { printf 'FALLO: %s\n' "$*" >&2; exit 1; }
 paso() { printf '\n[%s] %s\n' "$1" "$2"; }
 
+case "${1:-}" in -V|--version) printf 'auditar-host.sh %s\n' "$LANZADOR_VERSION"; exit 0 ;; esac
 EDEST=""
-while getopts "d:e:h" op; do
+while getopts "d:e:hV" op; do
   case "$op" in
     d) DEST="$OPTARG" ;;
     e) EDEST="$OPTARG" ;;
     h) uso; exit 0 ;;
+    V) printf 'auditar-host.sh %s\n' "$LANZADOR_VERSION"; exit 0 ;;
     *) uso >&2; exit 2 ;;
   esac
 done
