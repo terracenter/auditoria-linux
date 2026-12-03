@@ -12,7 +12,7 @@
 set -u
 set -o pipefail
 
-LANZADOR_VERSION="0.13.1"
+LANZADOR_VERSION="0.14.0"
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPT="$AQUI/auditoria-root-acceso.sh"
 VENDOR="$AQUI/vendor"

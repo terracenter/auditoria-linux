@@ -73,7 +73,7 @@ done
 
 # --- 6. CHANGELOG ---
 if grep -qxF '## [Unreleased]' "$AQUI/CHANGELOG.md" 2>/dev/null; then ok "CHANGELOG tiene ## [Unreleased]"; else bad "CHANGELOG sin ## [Unreleased]"; fi
-U="$(sed -n '/^## \[Unreleased\]/,/^## \[[0-9]/p' "$AQUI/CHANGELOG.md" 2>/dev/null)"
+U="$(awk '/^## \[Unreleased\]/{f=1;next} /^## \[[0-9]/{n++; if(n==2)exit} f' "$AQUI/CHANGELOG.md" 2>/dev/null)"
 for k in 'docs/' 'flujo-auditoria' 'adges'; do
   if printf '%s' "$U" | grep -q "$k"; then ok "Unreleased menciona '$k'"; else bad "Unreleased no menciona '$k'"; fi
 done

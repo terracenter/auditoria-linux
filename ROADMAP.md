@@ -4,7 +4,7 @@
 
 | Fase | Contenido | Estado |
 |---|---|---|
-| 1 | `auditar-host.sh` 0.13.1 (lanzador para N1, un solo comando) y `auditoria-root-acceso.sh` 0.13.1: menú de 9 pasos, solo lectura, CIS L2, Lynis vendorizado y verificado; el paso 1 detecta FreeIPA, Zabbix agent y cliente GLPI; el paso 2 reporta los usuarios con acceso y marca BANDERA ROJA solo si root está activo; el paso 8 es el informe de actividad de 30 días; aviso de responsabilidad al iniciar | Hecho (en `main`, `[BORRADOR]`: lanzador validado con SSH real hasta 0.2.0; banderas y paso 8 sin medir con root real) |
+| 1 | `auditar-host.sh` 0.14.0 (lanzador para N1, un solo comando) y `auditoria-root-acceso.sh` 0.14.0: menú de 9 pasos, solo lectura, CIS L2, Lynis vendorizado y verificado; el paso 1 detecta FreeIPA, Zabbix agent y cliente GLPI; el paso 2 reporta los usuarios con acceso y marca BANDERA ROJA solo si root está activo; el paso 8 es el informe de actividad de 30 días; aviso de responsabilidad al iniciar | Hecho (en `main`, `[BORRADOR]`: lanzador validado con SSH real hasta 0.2.0; banderas y paso 8 sin medir con root real) |
 | 2 | Documentación: README para N1, CHANGELOG, VERSION, manual y ROADMAP | En proceso |
 | 3 | Validación en campo: primer host con root real (en proceso), CentOS 7, Debian 12, huella CISOfy, fechas EOL | Pendiente |
 | 4 | Auditoría host por host (nota con checklist por host) | Pendiente |
