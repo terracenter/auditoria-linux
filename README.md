@@ -1,5 +1,9 @@
 # auditoria-linux
 
+![Licencia](https://img.shields.io/badge/licencia-GPL--3.0-blue)
+![Estado](https://img.shields.io/badge/estado-Borrador-orange)
+![Stack](https://img.shields.io/badge/stack-Bash-informational)
+
 Scripts de auditoría **read-only** para hosts Linux (Ubuntu/Debian/RHEL family).
 Principio: **auditar es leer, reportar y, al final, recomendar.** Los scripts no juzgan contra políticas escritas en el código: reportan hechos y recomiendan.
 Hay tres piezas; usa la que corresponda:
@@ -11,6 +15,10 @@ Hay tres piezas; usa la que corresponda:
 | `auditoria-host-linux.sh` | Auditoría completa de 7 fases (inventario, red, logs, backups…) más una fase 0 de comprobaciones previas. | previo |
 
 El roadmap está en [ROADMAP.md](ROADMAP.md).
+
+![Flujo de una auditoría con auditar-host.sh](docs/flujo-auditoria.svg)
+
+Fuente editable del diagrama: [docs/flujo-auditoria.html](docs/flujo-auditoria.html). Estándares del repositorio: [presentación en GitHub](docs/github-repository-standard.md), [aprobación de PRs](docs/politica-aprobacion-pr.md) y [protección de ramas](docs/politica-branch-protection.md).
 
 ## Instalación
 

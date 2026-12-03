@@ -2,6 +2,10 @@
 
 # auditoria-linux
 
+![License](https://img.shields.io/badge/license-GPL--3.0-blue)
+![Status](https://img.shields.io/badge/status-Draft-orange)
+![Stack](https://img.shields.io/badge/stack-Bash-informational)
+
 **Read-only** audit scripts for Linux hosts (Ubuntu/Debian/RHEL family). They do not install packages, change configuration or touch the network. Use the piece that fits your case:
 
 | Script | Purpose | Status |
@@ -9,6 +13,10 @@
 | `auditar-host.sh` | **Launcher**: audits a remote host with one command (copies, runs with sudo, fetches and verifies the evidence package). Intended for level-1 support. | v0.13.1 `[DRAFT]` |
 | `auditoria-root-acceso.sh` | Basic security menu: **who enabled root over SSH**, users with access, SSH, sudo/PAM, firewall, Fail2ban, Lynis, 30-day activity. CIS Level 2 criteria. | v0.13.1 `[DRAFT]` |
 | `auditoria-host-linux.sh` | Full 7-phase audit (inventory, network, logs, backups…). | earlier |
+
+![Audit flow with auditar-host.sh](docs/flujo-auditoria.svg)
+
+Editable diagram source: [docs/flujo-auditoria.html](docs/flujo-auditoria.html). The diagram text is in Spanish.
 
 ## Status
 
