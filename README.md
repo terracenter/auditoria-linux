@@ -10,8 +10,8 @@ Hay tres piezas; usa la que corresponda:
 
 | Script | Para qué | Estado |
 |---|---|---|
-| `auditar-host.sh` | **Lanzador**: audita un host remoto con un solo comando (copia, ejecuta con sudo, trae y verifica el paquete). Pensado para soporte nivel 1. | v0.13.1 `[BORRADOR]` |
-| `auditoria-root-acceso.sh` | Seguridad básica con menú: **quién habilitó root por SSH**, usuarios con acceso, SSH, sudo/PAM, firewall, Fail2ban, Lynis y actividad de 30 días. Criterio CIS Level 2. | v0.13.1 `[BORRADOR]` |
+| `auditar-host.sh` | **Lanzador**: audita un host remoto con un solo comando (copia, ejecuta con sudo, trae y verifica el paquete). Pensado para soporte nivel 1. | v0.14.0 `[BORRADOR]` |
+| `auditoria-root-acceso.sh` | Seguridad básica con menú: **quién habilitó root por SSH**, usuarios con acceso, SSH, sudo/PAM, firewall, Fail2ban, Lynis y actividad de 30 días. Criterio CIS Level 2. | v0.14.0 `[BORRADOR]` |
 | `auditoria-host-linux.sh` | Auditoría completa de 7 fases (inventario, red, logs, backups…) más una fase 0 de comprobaciones previas. | previo |
 
 El roadmap está en [ROADMAP.md](ROADMAP.md).
@@ -28,7 +28,7 @@ Descarga el paquete de la última release, verifica su SHA256 y lo extrae (no us
 curl -fsSL https://github.com/terracenter/auditoria-linux/releases/latest/download/install.sh | bash
 ```
 
-Opciones: `-d DIR` (destino, por defecto `~/auditoria-linux`) y `-v TAG` (versión), por ejemplo `... | bash -s -- -d /opt/auditoria -v v0.13.1`. Si el SHA256 no coincide, no extrae nada. Si prefiere revisar antes de ejecutar, descargue `install.sh`, léalo y corra `bash install.sh`.
+Opciones: `-d DIR` (destino, por defecto `~/auditoria-linux`) y `-v TAG` (versión), por ejemplo `... | bash -s -- -d /opt/auditoria -v v0.14.0`. Si el SHA256 no coincide, no extrae nada. Si prefiere revisar antes de ejecutar, descargue `install.sh`, léalo y corra `bash install.sh`.
 
 ## Aviso de responsabilidad
 
