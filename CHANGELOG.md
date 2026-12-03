@@ -6,6 +6,12 @@ El formato sigue Keep a Changelog y versionado semántico cuando aplique.
 
 ## [Unreleased]
 
+### Added (estructura del repositorio)
+
+- `docs/` con los estándares de presentación en GitHub, aprobación de PRs y protección de ramas.
+- Diagrama del flujo de auditoría (`docs/flujo-auditoria.html` y `.svg`), enlazado desde los dos README.
+- Badges de licencia, estado y stack en `README.md` y `README.en.md`.
+
 ### Changed (versión única 0.13.1)
 
 - Los tres scripts (`auditoria-host-linux.sh`, `auditoria-root-acceso.sh`, `auditar-host.sh`) muestran la misma versión que el archivo `VERSION`. Al publicar una versión nueva se cambian los cuatro a la vez; una prueba lo comprueba.
