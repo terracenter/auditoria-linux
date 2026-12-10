@@ -1,30 +1,47 @@
 #!/usr/bin/env bash
-# install.sh — instala auditoria-linux verificando el SHA256 del paquete antes de extraerlo.
+# install.sh — instala auditoria-linux verificando la firma GPG y el SHA256 del paquete antes de extraerlo.
 # Uso:
 #   curl -fsSL https://github.com/terracenter/auditoria-linux/releases/latest/download/install.sh | bash
 #   curl -fsSL .../install.sh | bash -s -- -d /ruta/destino -v v0.15.0
 # Opciones:
-#   -d DIR   carpeta de instalación (por defecto ~/auditoria-linux; debe no existir o estar vacía)
-#   -v TAG   versión a instalar (por defecto la última release)
-# No usa sudo, no ejecuta nada del paquete y no deja nada fuera de DIR (usa un temporal que borra).
-# Si el SHA256 no coincide, no extrae nada y termina con error.
+#   -d DIR        carpeta de instalación (por defecto ~/auditoria-linux; debe no existir o estar vacía)
+#   -v TAG        versión a instalar (por defecto la última release)
+#   --sin-firma   NO verifica la firma GPG (solo el SHA256). Úselo únicamente si no puede instalar gpg.
+# Verificación: SHA256SUMS.asc (firma separada) se comprueba con la llave pública descargada, que debe
+# tener exactamente el fingerprint fijado en este script. Después se comprueba el SHA256 del paquete.
+# Variables (para pruebas o espejos): AUDITORIA_BASE_URL, AUDITORIA_PUBKEY_URL, AUDITORIA_FPR, AUDITORIA_GPG.
+# No usa sudo, no toca su llavero (~/.gnupg), no ejecuta nada del paquete y no deja nada fuera de DIR.
+# Si algo no coincide, no extrae nada y termina con error.
 set -euo pipefail
 
 REPO="terracenter/auditoria-linux"
 BASE="${AUDITORIA_BASE_URL:-https://github.com/$REPO/releases}"
 PAQUETE="auditoria-linux.tar.gz"
 SUMAS="SHA256SUMS"
+FIRMA="SHA256SUMS.asc"
+# Fingerprint de la llave de firma de la release (40 hex). Vacío hasta que se genere y publique la llave:
+# mientras esté vacío, la instalación con verificación GPG se rechaza (use --sin-firma bajo su riesgo).
+FPR_FIJADO=""
+GPG="${AUDITORIA_GPG:-gpg}"
 DEST="$HOME/auditoria-linux"
 VERSION="latest"
+SIN_FIRMA=0
 
 die() { printf 'FALLO: %s\n' "$*" >&2; exit 1; }
+
+# getopts no entiende opciones largas: se extrae --sin-firma antes
+ARGS=()
+for a in "$@"; do
+  if [ "$a" = "--sin-firma" ]; then SIN_FIRMA=1; else ARGS+=("$a"); fi
+done
+set -- ${ARGS[@]+"${ARGS[@]}"}
 
 while getopts "d:v:h" op; do
   case "$op" in
     d) DEST="$OPTARG" ;;
     v) VERSION="$OPTARG" ;;
-    h) sed -n '2,10p' "$0" 2>/dev/null || true; exit 0 ;;
-    *) die "opción inválida (use -d DIR o -v TAG)" ;;
+    h) sed -n '2,15p' "$0" 2>/dev/null || true; exit 0 ;;
+    *) die "opción inválida (use -d DIR, -v TAG o --sin-firma)" ;;
   esac
 done
 
@@ -38,17 +55,53 @@ for c in curl sha256sum tar mktemp awk; do
   command -v "$c" >/dev/null 2>&1 || die "falta el comando '$c'"
 done
 
+FPR=""
+if [ "$SIN_FIRMA" -eq 0 ]; then
+  command -v "$GPG" >/dev/null 2>&1 \
+    || die "falta gpg para verificar la firma; instálelo o use --sin-firma (instala sin verificar la firma)"
+  FPR="$(printf '%s' "${AUDITORIA_FPR:-$FPR_FIJADO}" | tr -d '[:space:]' | tr '[:lower:]' '[:upper:]')"
+  [ -n "$FPR" ] || die "el fingerprint no está fijado en este instalador; no se puede verificar la firma (use --sin-firma bajo su riesgo)"
+  printf '%s' "$FPR" | grep -Eq '^[0-9A-F]{40}$' || die "el fingerprint fijado no es válido (se esperan 40 hex): $FPR"
+  PUBKEY_URL="${AUDITORIA_PUBKEY_URL:-https://keys.openpgp.org/vks/v1/by-fingerprint/$FPR}"
+fi
+
 if [ -e "$DEST" ]; then
   [ -d "$DEST" ] && [ ! -L "$DEST" ] || die "$DEST existe y no es una carpeta"
   [ -z "$(ls -A "$DEST")" ] || die "$DEST ya tiene contenido; elija otra carpeta con -d"
 fi
 
 TMP="$(mktemp -d)" || die "no puedo crear un directorio temporal"
-trap 'rm -rf "$TMP"' EXIT
+G="$TMP/gnupg"
+trap 'GNUPGHOME="$G" gpgconf --kill gpg-agent >/dev/null 2>&1 || true; rm -rf "$TMP"' EXIT
 
 printf 'Descargando %s (%s)\n' "$PAQUETE" "$VERSION"
 curl -fsSL -o "$TMP/$PAQUETE" "$URL/$PAQUETE" || die "no pude descargar $PAQUETE"
 curl -fsSL -o "$TMP/$SUMAS" "$URL/$SUMAS" || die "no pude descargar $SUMAS"
+
+if [ "$SIN_FIRMA" -eq 1 ]; then
+  printf 'ADVERTENCIA: --sin-firma: la firma GPG de %s queda sin verificar; solo se comprueba el SHA256.\n' "$SUMAS" >&2
+  printf '             Quien controle la descarga podría haber cambiado el paquete y su SHA256 a la vez.\n' >&2
+else
+  curl -fsSL -o "$TMP/$FIRMA" "$URL/$FIRMA" || die "no pude descargar $FIRMA"
+  curl -fsSL -o "$TMP/pub.asc" "$PUBKEY_URL" || die "no pude descargar la llave pública de $PUBKEY_URL"
+  # Llavero aislado y temporal: no se usa ni se crea el del usuario
+  mkdir -m 700 "$G" || die "no puedo crear el llavero temporal"
+  export GNUPGHOME="$G"
+  "$GPG" --batch --quiet --import "$TMP/pub.asc" >/dev/null 2>"$TMP/gpg.err" \
+    || die "la llave pública descargada no se pudo importar"
+  # Fingerprints de las llaves primarias importadas (línea fpr que sigue a cada pub)
+  "$GPG" --batch --with-colons --fingerprint 2>/dev/null \
+    | awk -F: '$1=="pub"{p=1;next} $1=="fpr"&&p{print $10;p=0}' >"$TMP/fprs"
+  grep -qx "$FPR" "$TMP/fprs" \
+    || die "la llave pública descargada no coincide con el fingerprint fijado ($FPR)"
+  "$GPG" --batch --status-fd 1 --verify "$TMP/$FIRMA" "$TMP/$SUMAS" >"$TMP/estado" 2>"$TMP/gpg.err" || true
+  if grep -q '^\[GNUPG:\] BADSIG' "$TMP/estado"; then
+    die "la firma de $SUMAS no es válida: el archivo fue alterado o la firma está dañada"
+  fi
+  awk -v f="$FPR" '$2=="VALIDSIG" && $NF==f {ok=1} END{exit !ok}' "$TMP/estado" \
+    || die "la firma de $SUMAS no fue hecha por la llave fijada ($FPR)"
+  printf 'Firma verificada: %s (llave %s)\n' "$FIRMA" "$FPR"
+fi
 
 # Solo la línea de nuestro paquete; debe haber exactamente una
 awk -v f="$PAQUETE" '$2 == f || $2 == "*" f { print }' "$TMP/$SUMAS" >"$TMP/linea"
