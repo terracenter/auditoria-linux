@@ -1,0 +1,53 @@
+name: release
+
+# Al empujar una etiqueta vX.Y.Z: prueba, arma el paquete y el SHA256SUMS y crea un
+# borrador de release. CI NO firma: no tiene ni genera la llave privada GPG.
+# La firma (SHA256SUMS.asc) la hace a mano el mantenedor y publica el borrador.
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: La etiqueta coincide con VERSION
+        run: |
+          set -euo pipefail
+          version="$(tr -d '[:space:]' < VERSION)"
+          if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+            echo "FALLO: la etiqueta ${GITHUB_REF_NAME} no coincide con VERSION (v${version})" >&2
+            exit 1
+          fi
+
+      - name: Pruebas
+        run: |
+          set -euo pipefail
+          fallos=0
+          for t in tests/test-*.sh; do
+            echo "== $t"
+            bash "$t" || { echo "FALLO: $t" >&2; fallos=$((fallos + 1)); }
+          done
+          [ "$fallos" -eq 0 ] || { echo "FALLO: $fallos suites en rojo" >&2; exit 1; }
+
+      - name: Construir paquete y SHA256SUMS (sin firma)
+        run: scripts/construir-release.sh -o "$RUNNER_TEMP/release"
+
+      - name: Crear borrador de release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "$GITHUB_REF_NAME" \
+            --draft \
+            --verify-tag \
+            --title "$GITHUB_REF_NAME" \
+            --notes "Borrador sin firma. El mantenedor descarga SHA256SUMS, lo firma a mano y sube SHA256SUMS.asc antes de publicar." \
+            "$RUNNER_TEMP/release/auditoria-linux.tar.gz" \
+            "$RUNNER_TEMP/release/SHA256SUMS"
