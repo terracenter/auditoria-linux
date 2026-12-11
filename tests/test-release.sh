@@ -109,5 +109,11 @@ cp "$W/tar.bak" "$D0/auditoria-linux.tar.gz"
 mkdir -p "$W/lleno"; : >"$W/lleno/x"
 if bash "$INST" -d "$W/lleno" >/dev/null 2>&1; then bad "rechaza destino con contenido"; else ok "rechaza destino con contenido"; fi
 
+# --- 11. contrato del workflow: install.sh se publica como asset del release --------
+# El encabezado de install.sh documenta releases/latest/download/install.sh; sin el asset daría 404.
+WF="$(dirname "$INST")/.github/workflows/release.yml"
+check "release.yml adjunta install.sh al release" \
+  "awk '/gh release create/{r=1} r && /install\\.sh/{f=1} END{exit !f}' '$WF'"
+
 printf '\n%d pruebas, %d fallos\n' "$N" "$FAIL"
 [ "$FAIL" -eq 0 ]

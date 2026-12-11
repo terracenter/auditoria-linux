@@ -50,4 +50,5 @@ jobs:
             --title "$GITHUB_REF_NAME" \
             --notes "Borrador sin firma. El mantenedor descarga SHA256SUMS, lo firma a mano y sube SHA256SUMS.asc antes de publicar." \
             "$RUNNER_TEMP/release/auditoria-linux.tar.gz" \
-            "$RUNNER_TEMP/release/SHA256SUMS"
+            "$RUNNER_TEMP/release/SHA256SUMS" \
+            install.sh
