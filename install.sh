@@ -120,13 +120,21 @@ tar -tzvf "$TMP/$PAQUETE" >"$TMP/lista" || die "el paquete no es un tar.gz váli
 if awk '{ t = substr($1,1,1); if (t == "l" || t == "h") bad = 1 } END { exit !bad }' "$TMP/lista"; then
   die "el paquete trae enlaces: no se instala"
 fi
+if awk '{ t = substr($1,1,1); if (t != "-" && t != "d") bad = 1 } END { exit !bad }' "$TMP/lista"; then
+  die "el paquete trae entradas que no son archivos ni carpetas: no se instala"
+fi
 tar -tzf "$TMP/$PAQUETE" >"$TMP/nombres"
 if awk '/^\// || /(^|\/)\.\.(\/|$)/ { bad = 1 } END { exit !bad }' "$TMP/nombres"; then
   die "el paquete trae rutas inseguras: no se instala"
 fi
 
+CREADO=0; [ -e "$DEST" ] || CREADO=1
 mkdir -p "$DEST" || die "no puedo crear $DEST"
-tar -xzf "$TMP/$PAQUETE" --strip-components=1 -C "$DEST" || die "falló la extracción"
+if ! tar -xzf "$TMP/$PAQUETE" --strip-components=1 -C "$DEST"; then
+  # Sin instalación a medias: se deshace solo lo que esta corrida creó
+  if [ "$CREADO" -eq 1 ]; then rm -rf "$DEST"; fi
+  die "falló la extracción"
+fi
 
 printf '\nInstalado en %s\n' "$DEST"
 printf 'Siguiente paso (audita este host, pide confirmar el aviso):\n'

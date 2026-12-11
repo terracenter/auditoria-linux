@@ -78,5 +78,28 @@ if instalar "$IR" "$W/relR" "$W/pubR.asc" "$W/destR"; then bad "rechaza firma de
 check "llave revocada: no crea el destino" "[ ! -e '$W/destR' ]"
 check "llave revocada: falla por el motivo correcto" "grep -Eq 'expirad|revocad|no es válida' '$W/out'"
 
+# --- 4. paquetes firmados con entradas que no son archivos ni carpetas ---------------
+# Firma válida de la llave fijada, pero el tar trae un nodo especial: se rechaza antes de extraer
+# y no queda nada a medio crear en el destino.
+tar_especial() {  # $1 = salida, $2 = CHRTYPE|FIFOTYPE
+  python3 -I - "$1" "$2" <<'PY'
+import sys, tarfile, io
+out, kind = sys.argv[1], sys.argv[2]
+with tarfile.open(out, "w:gz") as t:
+    d = tarfile.TarInfo("auditoria-linux-1.0.0/VERSION"); b = b"1.0.0\n"; d.size = len(b)
+    t.addfile(d, io.BytesIO(b))
+    e = tarfile.TarInfo("auditoria-linux-1.0.0/nodo")
+    e.type = getattr(tarfile, kind); e.mode = 0o644
+    t.addfile(e)
+PY
+}
+for tipo in CHRTYPE FIFOTYPE; do
+  tar_especial "$W/esp-$tipo.tgz" "$tipo"
+  nueva_release "$W/rel-$tipo" "$W/esp-$tipo.tgz"; firmar "$W/gA" "$FA" "$W/rel-$tipo"
+  if instalar "$IA" "$W/rel-$tipo" "$W/pubA.asc" "$W/dest-$tipo"; then bad "rechaza paquete con entrada $tipo"; else ok "rechaza paquete con entrada $tipo"; fi
+  check "entrada $tipo: no deja el destino a medio crear" "[ ! -e '$W/dest-$tipo' ]"
+  check "entrada $tipo: el mensaje lo explica" "grep -q 'no son archivos ni carpetas' '$W/out'"
+done
+
 printf '\n%d pruebas, %d fallos\n' "$N" "$FAIL"
 [ "$FAIL" -eq 0 ]
