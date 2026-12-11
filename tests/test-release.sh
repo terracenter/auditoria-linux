@@ -2,7 +2,8 @@
 # test-release.sh — construcción de la release y verificación GPG de install.sh.
 # Contrato que mide:
 #  - scripts/construir-release.sh -o DIR -k LLAVE  deja auditoria-linux.tar.gz, SHA256SUMS y SHA256SUMS.asc
-#  - install.sh verifica la firma de SHA256SUMS contra el fingerprint fijado (AUDITORIA_FPR) y solo entonces el sha256
+#  - install.sh verifica la firma de SHA256SUMS contra el fingerprint fijado en el propio script (FPR_FIJADO) y solo entonces el sha256
+#    (las pruebas usan una copia con el fingerprint de la llave desechable; no hay variable de entorno que lo sustituya)
 #  - falla (y no crea el destino) con: firma ausente, SHA256SUMS alterado, firma de otra llave,
 #    llave pública que no coincide con el fingerprint fijado, fingerprint sin fijar, gpg ausente
 #  - --sin-firma salta la verificación GPG con advertencia explícita, pero conserva el sha256
@@ -11,7 +12,7 @@
 # Sin red ni root: la release se sirve desde una carpeta local (file://). Uso: ./tests/test-release.sh
 set -u
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-INST="$AQUI/install.sh"
+ORIG="$AQUI/install.sh"
 CONSTRUIR="$AQUI/scripts/construir-release.sh"
 FAIL=0; N=0
 ok()  { N=$((N+1)); printf 'PASS  %s\n' "$1"; }
@@ -51,7 +52,9 @@ GNUPGHOME="$GB" gpg --batch --yes --delete-keys "$FA" >/dev/null 2>&1   # GB vue
 mkdir -p "$REL/download/v9.9.9"; cp "$D0"/* "$REL/download/v9.9.9/"
 export AUDITORIA_BASE_URL="file://$REL"
 export AUDITORIA_PUBKEY_URL="file://$W/pubA.asc"
-export AUDITORIA_FPR="$FA"
+# Copia de install.sh con el fingerprint de la llave desechable fijado (el original queda intacto)
+INST="$W/install-fijado.sh"
+sed "s/^FPR_FIJADO=\".*\"/FPR_FIJADO=\"$FA\"/" "$ORIG" >"$INST"
 HF="$W/home"; mkdir -p "$HF"; export HOME="$HF"   # HOME falso: no debe aparecer ~/.gnupg
 
 # --- 2. instalación correcta --------------------------------------------------
@@ -92,7 +95,10 @@ cp "$W/asc.bak" "$D0/SHA256SUMS.asc"
 AUDITORIA_PUBKEY_URL="file://$W/pubB.asc" debe_fallar "rechaza llave pública que no coincide con el fingerprint fijado" "$W/otra-llave" "no coincide con el fingerprint fijado"
 
 # --- 7. fingerprint sin fijar --------------------------------------------------
-AUDITORIA_FPR="" debe_fallar "rechaza si el fingerprint no está fijado" "$W/sin-fpr" "fingerprint no está fijado"
+# Se usa el instalador original (sin fingerprint). AUDITORIA_FPR en el entorno NO debe servir para fijarlo.
+INST_PIN="$INST"; INST="$ORIG"
+AUDITORIA_FPR="$FA" debe_fallar "rechaza si el fingerprint no está fijado (el entorno no lo sustituye)" "$W/sin-fpr" "fingerprint no está fijado"
+INST="$INST_PIN"
 
 # --- 8. gpg ausente ------------------------------------------------------------
 AUDITORIA_GPG="gpg-no-existe-$$" debe_fallar "rechaza si gpg no está instalado" "$W/sin-gpg" "falta gpg.*--sin-firma"
@@ -111,9 +117,16 @@ if bash "$INST" -d "$W/lleno" >/dev/null 2>&1; then bad "rechaza destino con con
 
 # --- 11. contrato del workflow: install.sh se publica como asset del release --------
 # El encabezado de install.sh documenta releases/latest/download/install.sh; sin el asset daría 404.
-WF="$(dirname "$INST")/.github/workflows/release.yml"
+WF="$AQUI/.github/workflows/release.yml"
 check "release.yml adjunta install.sh al release" \
   "awk '/gh release create/{r=1} r && /install\\.sh/{f=1} END{exit !f}' '$WF'"
+
+# --- 12. endurecimiento de install.sh -----------------------------------------------
+# -h debe imprimir uso aunque el script llegue por stdin (curl | bash): $0 no es el archivo
+bash -s -- -h <"$ORIG" >"$W/uso" 2>&1
+check "-h imprime el uso también por stdin (curl | bash)" "grep -q -- '--sin-firma' '$W/uso'"
+check "curl solo usa https salvo espejo/prueba explícito (--proto)" "grep -q -- \"--proto '=https'\" '$ORIG' && ! grep -Eq '^[[:space:]]*curl -' '$ORIG'"
+check "el encabezado ya no documenta AUDITORIA_FPR" "! grep -q AUDITORIA_FPR '$ORIG'"
 
 printf '\n%d pruebas, %d fallos\n' "$N" "$FAIL"
 [ "$FAIL" -eq 0 ]

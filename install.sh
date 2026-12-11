@@ -9,7 +9,8 @@
 #   --sin-firma   NO verifica la firma GPG (solo el SHA256). Úselo únicamente si no puede instalar gpg.
 # Verificación: SHA256SUMS.asc (firma separada) se comprueba con la llave pública descargada, que debe
 # tener exactamente el fingerprint fijado en este script. Después se comprueba el SHA256 del paquete.
-# Variables (para pruebas o espejos): AUDITORIA_BASE_URL, AUDITORIA_PUBKEY_URL, AUDITORIA_FPR, AUDITORIA_GPG.
+# Variables (para pruebas o espejos): AUDITORIA_BASE_URL, AUDITORIA_PUBKEY_URL, AUDITORIA_GPG.
+# El fingerprint de confianza va fijado dentro de este script: ninguna variable de entorno lo sustituye.
 # No usa sudo, no toca su llavero (~/.gnupg), no ejecuta nada del paquete y no deja nada fuera de DIR.
 # Si algo no coincide, no extrae nada y termina con error.
 set -euo pipefail
@@ -28,6 +29,24 @@ VERSION="latest"
 SIN_FIRMA=0
 
 die() { printf 'FALLO: %s\n' "$*" >&2; exit 1; }
+uso() {
+  cat <<'EOF'
+install.sh — instala auditoria-linux verificando la firma GPG y el SHA256 del paquete.
+Uso: install.sh [-d DIR] [-v TAG] [--sin-firma] [-h]
+  -d DIR        carpeta de instalación (por defecto ~/auditoria-linux; debe no existir o estar vacía)
+  -v TAG        versión a instalar (por defecto la última release)
+  --sin-firma   NO verifica la firma GPG (solo el SHA256). Úselo únicamente si no puede instalar gpg.
+No usa sudo, no toca su llavero (~/.gnupg) y no deja nada fuera de DIR.
+EOF
+}
+# Descargas solo por https; file:// únicamente si se indicó un espejo o URL de prueba de forma explícita
+descargar() {
+  if [ -n "${AUDITORIA_BASE_URL:-}${AUDITORIA_PUBKEY_URL:-}" ]; then
+    command curl -fsSL --proto '=https,file' --proto-redir '=https,file' -o "$1" "$2"
+  else
+    command curl -fsSL --proto '=https' --proto-redir '=https' -o "$1" "$2"
+  fi
+}
 
 # getopts no entiende opciones largas: se extrae --sin-firma antes
 ARGS=()
@@ -40,7 +59,7 @@ while getopts "d:v:h" op; do
   case "$op" in
     d) DEST="$OPTARG" ;;
     v) VERSION="$OPTARG" ;;
-    h) sed -n '2,15p' "$0" 2>/dev/null || true; exit 0 ;;
+    h) uso; exit 0 ;;
     *) die "opción inválida (use -d DIR, -v TAG o --sin-firma)" ;;
   esac
 done
@@ -59,7 +78,7 @@ FPR=""
 if [ "$SIN_FIRMA" -eq 0 ]; then
   command -v "$GPG" >/dev/null 2>&1 \
     || die "falta gpg para verificar la firma; instálelo o use --sin-firma (instala sin verificar la firma)"
-  FPR="$(printf '%s' "${AUDITORIA_FPR:-$FPR_FIJADO}" | tr -d '[:space:]' | tr '[:lower:]' '[:upper:]')"
+  FPR="$(printf '%s' "$FPR_FIJADO" | tr -d '[:space:]' | tr '[:lower:]' '[:upper:]')"
   [ -n "$FPR" ] || die "el fingerprint no está fijado en este instalador; no se puede verificar la firma (use --sin-firma bajo su riesgo)"
   printf '%s' "$FPR" | grep -Eq '^[0-9A-F]{40}$' || die "el fingerprint fijado no es válido (se esperan 40 hex): $FPR"
   PUBKEY_URL="${AUDITORIA_PUBKEY_URL:-https://keys.openpgp.org/vks/v1/by-fingerprint/$FPR}"
@@ -75,15 +94,15 @@ G="$TMP/gnupg"
 trap 'GNUPGHOME="$G" gpgconf --kill gpg-agent >/dev/null 2>&1 || true; rm -rf "$TMP"' EXIT
 
 printf 'Descargando %s (%s)\n' "$PAQUETE" "$VERSION"
-curl -fsSL -o "$TMP/$PAQUETE" "$URL/$PAQUETE" || die "no pude descargar $PAQUETE"
-curl -fsSL -o "$TMP/$SUMAS" "$URL/$SUMAS" || die "no pude descargar $SUMAS"
+descargar "$TMP/$PAQUETE" "$URL/$PAQUETE" || die "no pude descargar $PAQUETE"
+descargar "$TMP/$SUMAS" "$URL/$SUMAS" || die "no pude descargar $SUMAS"
 
 if [ "$SIN_FIRMA" -eq 1 ]; then
   printf 'ADVERTENCIA: --sin-firma: la firma GPG de %s queda sin verificar; solo se comprueba el SHA256.\n' "$SUMAS" >&2
   printf '             Quien controle la descarga podría haber cambiado el paquete y su SHA256 a la vez.\n' >&2
 else
-  curl -fsSL -o "$TMP/$FIRMA" "$URL/$FIRMA" || die "no pude descargar $FIRMA"
-  curl -fsSL -o "$TMP/pub.asc" "$PUBKEY_URL" || die "no pude descargar la llave pública de $PUBKEY_URL"
+  descargar "$TMP/$FIRMA" "$URL/$FIRMA" || die "no pude descargar $FIRMA"
+  descargar "$TMP/pub.asc" "$PUBKEY_URL" || die "no pude descargar la llave pública de $PUBKEY_URL"
   # Llavero aislado y temporal: no se usa ni se crea el del usuario
   mkdir -m 700 "$G" || die "no puedo crear el llavero temporal"
   export GNUPGHOME="$G"
