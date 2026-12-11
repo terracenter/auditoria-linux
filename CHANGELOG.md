@@ -17,7 +17,7 @@ El formato sigue Keep a Changelog y versionado semántico cuando aplique.
 ### Fixed (revisión de QA del instalador)
 
 - `install.sh` rechaza firmas de llaves expiradas o revocadas, y exige que la firma la haya hecho la llave fijada.
-- `install.sh` rechaza paquetes con nodos especiales (enlaces, dispositivos, fifos) y borra el destino si la extracción falla.
+- `install.sh` rechaza paquetes con nodos especiales (enlaces, dispositivos, fifos) y, si la extracción falla, borra el destino que esa corrida creó (un destino vacío preexistente se conserva).
 - `release.yml` adjunta `install.sh` a la release.
 - El fingerprint solo se fija dentro del script (se quita `AUDITORIA_FPR`); `-h` funciona con `curl | bash`; las descargas usan solo https.
 - Limitaciones declaradas: sin protección contra rollback; acciones del workflow fijadas por etiqueta.
