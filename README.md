@@ -22,13 +22,51 @@ Fuente editable del diagrama: [docs/flujo-auditoria.html](docs/flujo-auditoria.h
 
 ## Instalación
 
-Descarga el paquete de la última release, verifica su SHA256 y lo extrae (no usa sudo ni ejecuta nada del paquete):
+Descarga el paquete de la última release, verifica la **firma GPG** y el **SHA256**, y lo extrae (no usa sudo, no toca su llavero `~/.gnupg` y no ejecuta nada del paquete). Necesita `gpg` y `curl`.
 
 ```bash
 curl -fsSL https://github.com/terracenter/auditoria-linux/releases/latest/download/install.sh | bash
 ```
 
-Opciones: `-d DIR` (destino, por defecto `~/auditoria-linux`) y `-v TAG` (versión), por ejemplo `... | bash -s -- -d /opt/auditoria -v v0.15.0`. Si el SHA256 no coincide, no extrae nada. Si prefiere revisar antes de ejecutar, descargue `install.sh`, léalo y corra `bash install.sh`.
+Opciones: `-d DIR` (destino, por defecto `~/auditoria-linux`; debe no existir o estar vacío), `-v TAG` (versión), `--sin-firma` (omite la firma y verifica solo el SHA256; úselo únicamente si no puede instalar `gpg`) y `-h` (ayuda). Por ejemplo: `... | bash -s -- -d /opt/auditoria -v v0.15.0`.
+
+El instalador se detiene sin extraer nada si ocurre cualquiera de estas condiciones:
+
+- La llave pública descargada no tiene exactamente el fingerprint fijado dentro de `install.sh`.
+- La firma de `SHA256SUMS` es inválida, o fue hecha por una llave expirada o revocada.
+- El SHA256 del paquete no coincide con `SHA256SUMS`.
+- El paquete trae algo que no sea un archivo o una carpeta (enlaces, dispositivos, fifos).
+
+Si prefiere revisar antes de ejecutar, descargue `install.sh`, léalo y corra `bash install.sh`.
+
+### Fingerprint de la llave de firma
+
+| Dato | Valor |
+|---|---|
+| Fingerprint (40 hex) | **PENDIENTE: se publica aquí y en `install.sh` al generar la llave** |
+| Llave pública | `https://keys.openpgp.org/vks/v1/by-fingerprint/<FINGERPRINT>` |
+
+Compare el fingerprint de esta tabla con el que aparece en `install.sh` y con el publicado en `keys.openpgp.org`. Mientras la celda diga PENDIENTE, `install.sh` rechaza la instalación con firma; no hay release firmada todavía.
+
+### Verificación manual (sin el instalador)
+
+Descargue de la release `auditoria-linux.tar.gz`, `SHA256SUMS` y `SHA256SUMS.asc`, y la llave pública por su fingerprint. Use un llavero temporal para no tocar el suyo:
+
+```bash
+export GNUPGHOME="$(mktemp -d)"; chmod 700 "$GNUPGHOME"
+curl -fsSL "https://keys.openpgp.org/vks/v1/by-fingerprint/<FINGERPRINT>" -o pub.asc
+gpg --import pub.asc
+gpg --fingerprint <FINGERPRINT>        # compare las 40 cifras con las publicadas
+gpg --verify SHA256SUMS.asc SHA256SUMS # debe decir "Good signature" y no "expired" ni "revoked"
+sha256sum -c SHA256SUMS                # debe decir "auditoria-linux.tar.gz: OK"
+```
+
+### Limitaciones conocidas
+
+- **Sin protección contra rollback.** Quien pueda servirle una release antigua, con su firma válida, logra que se instale una versión vieja. El instalador no lleva un registro de la versión mínima aceptable. Si instala una versión concreta, compruebe con `-v` que es la que espera.
+- **Las acciones del flujo de release están fijadas por etiqueta, no por SHA**, y el permiso `contents: write` está a nivel del workflow (hay un solo job). Mitigaciones: la release se crea como borrador, con `--verify-tag`, y la llave de firma nunca está en el CI: el mantenedor firma `SHA256SUMS` a mano y sube `SHA256SUMS.asc` antes de publicar.
+- **Variables de entorno de prueba.** `AUDITORIA_BASE_URL`, `AUDITORIA_PUBKEY_URL` y `AUDITORIA_GPG` permiten usar un espejo o un `gpg` alternativo; quien controla su entorno ya controla la ejecución. El fingerprint de confianza no se puede sustituir por entorno.
+- **No verificado todavía:** la ejecución real del flujo en GitHub Actions y la instalación contra una release real firmada. Probado solo con `gpg` 2.4.7.
 
 ## Aviso de responsabilidad
 
