@@ -6,6 +6,22 @@ El formato sigue Keep a Changelog y versionado semántico cuando aplique.
 
 ## [Unreleased]
 
+### Added (publicación)
+
+- `install.sh`: instalador por `curl`. Verifica la firma GPG de `SHA256SUMS` contra el fingerprint fijado en el script y luego el SHA256 del paquete; no extrae nada si algo no coincide.
+- `scripts/construir-release.sh`: construye `auditoria-linux.tar.gz` y `SHA256SUMS` de forma reproducible.
+- `.github/workflows/release.yml`: crea un borrador de release con el paquete, `SHA256SUMS` e `install.sh`. La firma la hace el mantenedor a mano; la llave nunca está en el CI.
+- `tests/test-release.sh` (40 pruebas) y `tests/test-instalador-gpg.sh` (15 pruebas).
+- README: fingerprint de la llave de firma (pendiente), verificación manual y limitaciones conocidas.
+
+### Fixed (revisión de QA del instalador)
+
+- `install.sh` rechaza firmas de llaves expiradas o revocadas, y exige que la firma la haya hecho la llave fijada.
+- `install.sh` rechaza paquetes con nodos especiales (enlaces, dispositivos, fifos) y borra el destino si la extracción falla.
+- `release.yml` adjunta `install.sh` a la release.
+- El fingerprint solo se fija dentro del script (se quita `AUDITORIA_FPR`); `-h` funciona con `curl | bash`; las descargas usan solo https.
+- Limitaciones declaradas: sin protección contra rollback; acciones del workflow fijadas por etiqueta.
+
 ### Fixed (H7 a H19) y marca blanca
 
 - H7: la pregunta de autorización es "Autorizado por (quién autorizó la auditoría)".
