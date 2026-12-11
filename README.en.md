@@ -39,9 +39,11 @@ Options: `-d DIR` (target, default `~/auditoria-linux`; must not exist or be emp
 The installer stops without extracting anything if any of these holds:
 
 - The downloaded public key does not have exactly the fingerprint pinned inside `install.sh`.
-- The signature of `SHA256SUMS` is invalid, or was made by an expired or revoked key.
+- The signature of `SHA256SUMS` is invalid, was made by a key other than the pinned one, or by an expired or revoked key.
 - The package SHA256 does not match `SHA256SUMS`.
 - The package contains anything other than regular files and directories (links, devices, fifos).
+- The package has unsafe paths (`../` or absolute).
+- `gpg` is missing (without `--sin-firma`) or `SHA256SUMS` has no line for the package.
 
 To review first, download `install.sh`, read it and run `bash install.sh`.
 
@@ -66,6 +68,8 @@ gpg --fingerprint <FINGERPRINT>        # compare all 40 digits with the publishe
 gpg --verify SHA256SUMS.asc SHA256SUMS # must say "Good signature", not "expired" or "revoked"
 sha256sum -c SHA256SUMS                # must say "auditoria-linux.tar.gz: OK"
 ```
+
+On a fresh keyring, `gpg` also prints `WARNING: This key is not certified with a trusted signature` and `[unknown]`. That is expected: trust comes from comparing the 40 fingerprint digits, not from the web of trust.
 
 ### Known limitations
 
