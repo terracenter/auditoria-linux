@@ -95,11 +95,17 @@ else
   grep -qx "$FPR" "$TMP/fprs" \
     || die "la llave pública descargada no coincide con el fingerprint fijado ($FPR)"
   "$GPG" --batch --status-fd 1 --verify "$TMP/$FIRMA" "$TMP/$SUMAS" >"$TMP/estado" 2>"$TMP/gpg.err" || true
-  if grep -q '^\[GNUPG:\] BADSIG' "$TMP/estado"; then
-    die "la firma de $SUMAS no es válida: el archivo fue alterado o la firma está dañada"
+  # gpg emite VALIDSIG también con llave expirada (EXPKEYSIG) o revocada (REVKEYSIG): no basta con VALIDSIG
+  if awk '$2=="EXPKEYSIG"||$2=="REVKEYSIG"||$2=="KEYREVOKED"{f=1} END{exit !f}' "$TMP/estado"; then
+    die "la llave que firmó $SUMAS está expirada o revocada: no se instala"
+  fi
+  if awk '$2=="BADSIG"||$2=="EXPSIG"{f=1} END{exit !f}' "$TMP/estado"; then
+    die "la firma de $SUMAS no es válida: el archivo fue alterado, la firma expiró o está dañada"
   fi
   awk -v f="$FPR" '$2=="VALIDSIG" && $NF==f {ok=1} END{exit !ok}' "$TMP/estado" \
     || die "la firma de $SUMAS no fue hecha por la llave fijada ($FPR)"
+  awk '$2=="GOODSIG"{ok=1} END{exit !ok}' "$TMP/estado" \
+    || die "la firma de $SUMAS no es una firma buena y vigente"
   printf 'Firma verificada: %s (llave %s)\n' "$FIRMA" "$FPR"
 fi
 
