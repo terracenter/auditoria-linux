@@ -33,9 +33,11 @@ Opciones: `-d DIR` (destino, por defecto `~/auditoria-linux`; debe no existir o 
 El instalador se detiene sin extraer nada si ocurre cualquiera de estas condiciones:
 
 - La llave pública descargada no tiene exactamente el fingerprint fijado dentro de `install.sh`.
-- La firma de `SHA256SUMS` es inválida, o fue hecha por una llave expirada o revocada.
+- La firma de `SHA256SUMS` es inválida, fue hecha por otra llave que no es la fijada, o por una llave expirada o revocada.
 - El SHA256 del paquete no coincide con `SHA256SUMS`.
 - El paquete trae algo que no sea un archivo o una carpeta (enlaces, dispositivos, fifos).
+- El paquete trae rutas inseguras (con `../` o absolutas).
+- Falta `gpg` (sin `--sin-firma`) o `SHA256SUMS` no tiene la línea del paquete.
 
 Si prefiere revisar antes de ejecutar, descargue `install.sh`, léalo y corra `bash install.sh`.
 
@@ -60,6 +62,8 @@ gpg --fingerprint <FINGERPRINT>        # compare las 40 cifras con las publicada
 gpg --verify SHA256SUMS.asc SHA256SUMS # debe decir "Good signature" y no "expired" ni "revoked"
 sha256sum -c SHA256SUMS                # debe decir "auditoria-linux.tar.gz: OK"
 ```
+
+En un llavero nuevo, `gpg` también muestra `WARNING: This key is not certified with a trusted signature` y `[unknown]`. Es lo esperado: la confianza viene de comparar las 40 cifras del fingerprint, no de la web of trust.
 
 ### Limitaciones conocidas
 
